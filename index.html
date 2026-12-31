@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Happy New Year 2027</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#1b1f5e;color:#fff;font:17px/1.5 system-ui,sans-serif}
+  main{width:min(90vw,400px);padding:24px 0}
+  h1{font:700 2.6rem/1.15 Georgia,serif;color:#ffd166}
+  label{display:block;margin:16px 0 6px}
+  input,textarea,button,.btn{box-sizing:border-box;width:100%;padding:13px;border:0;border-radius:8px;font:inherit}
+  button,.btn{display:block;margin-top:16px;background:#ffd166;color:#1b1f5e;font-weight:700;text-align:center;text-decoration:none;cursor:pointer}
+  [hidden]{display:none}
+  dialog{border:0;border-radius:12px;padding:14px;width:min(92vw,420px);box-sizing:border-box}
+  dialog img{width:100%;display:block}
+</style>
+</head>
+<body>
+<main>
+  <h1>Happy New Year 2027</h1>
+
+  <form id="create" hidden>
+    <p>Make your own wish link and send it to people you know.</p>
+    <label for="sender">Your name</label>
+    <input id="sender" maxlength="30" required>
+    <button>Create my link</button>
+    <div id="share" hidden>
+      <label for="link">Your wish link</label>
+      <input id="link" readonly>
+      <button type="button" id="copy">Copy link</button>
+      <a class="btn" id="wa" target="_blank" rel="noopener">Send on WhatsApp</a>
+    </div>
+  </form>
+
+  <form id="goalForm" hidden>
+    <p id="intro"></p>
+    <label for="name">Your name</label>
+    <input id="name" maxlength="30" required>
+    <label for="goal">Your goal for 2027</label>
+    <textarea id="goal" rows="3" maxlength="140" required></textarea>
+    <button>Show my wish</button>
+    <a class="btn" href="/">Create my own link</a>
+  </form>
+</main>
+
+<dialog id="popup">
+  <img id="poster" alt="Your New Year 2027 wish poster">
+  <a class="btn" id="download" download="new-year-2027.png">Download poster</a>
+  <button id="close">Close</button>
+</dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+const from = (new URLSearchParams(location.search).get('from') || '').trim().slice(0, 30);
+
+if (from) {
+  $('goalForm').hidden = false;
+  $('intro').textContent = `${from} has a New Year wish for you. Tell us your 2027 goal to open it.`;
+} else {
+  $('create').hidden = false;
+}
+
+$('create').onsubmit = e => {
+  e.preventDefault();
+  const name = $('sender').value.trim();
+  if (!name) return;
+  const link = `${location.origin}/?from=${encodeURIComponent(name)}`;
+  $('link').value = link;
+  $('wa').href = 'https://wa.me/?text=' + encodeURIComponent(`A New Year 2027 wish for you: ${link}`);
+  $('share').hidden = false;
+};
+
+$('copy').onclick = async () => {
+  try {
+    await navigator.clipboard.writeText($('link').value);
+    $('copy').textContent = 'Link copied';
+  } catch {
+    $('link').select();
+    $('copy').textContent = 'Press and hold the link to copy';
+  }
+};
+
+// Draws centred, wrapped text and returns the next free y position
+function write(ctx, text, y, size, color, weight = '400') {
+  ctx.font = `${weight} ${size}px Georgia, serif`;
+  ctx.fillStyle = color;
+  const lines = [];
+  let line = '';
+  for (const word of text.split(/\s+/)) {
+    const test = line ? `${line} ${word}` : word;
+    if (ctx.measureText(test).width <= 880) { line = test; continue; }
+    if (line) lines.push(line);
+    line = '';
+    for (const ch of word) {
+      if (ctx.measureText(line + ch).width > 880) { lines.push(line); line = ''; }
+      line += ch;
+    }
+  }
+  lines.push(line);
+  for (const l of lines) { ctx.fillText(l, 540, y); y += size * 1.35; }
+  return y;
+}
+
+function drawPoster(name, goal) {
+  const c = document.createElement('canvas');
+  c.width = 1080; c.height = 1350;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#1b1f5e';
+  ctx.fillRect(0, 0, 1080, 1350);
+  // fireworks
+  [[180,180,'#ff6b8b'],[900,150,'#5ee6c8'],[930,1190,'#ffd166'],[140,1200,'#5ee6c8']].forEach(([x,y,col]) => {
+    ctx.strokeStyle = col; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    for (let i = 0; i < 14; i++) {
+      const a = i * Math.PI / 7;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(a) * 35, y + Math.sin(a) * 35);
+      ctx.lineTo(x + Math.cos(a) * 95, y + Math.sin(a) * 95);
+      ctx.stroke();
+    }
+  });
+  ctx.textAlign = 'center';
+  let y = write(ctx, `Dear ${name},`, 330, 56, '#fff');
+  y = write(ctx, `${from} wishes you`, y + 30, 48, '#fff');
+  y = write(ctx, 'Happy New Year', y + 60, 94, '#ffd166', '700');
+  y = write(ctx, '2027', y + 90, 200, '#ffd166', '700');
+  y = write(ctx, 'Best wishes for your goal:', y - 70, 44, '#5ee6c8');
+  write(ctx, `“${goal}”`, y + 20, 44, '#fff');
+  return c.toDataURL('image/png');
+}
+
+$('goalForm').onsubmit = e => {
+  e.preventDefault();
+  const name = $('name').value.trim(), goal = $('goal').value.trim();
+  if (!name || !goal) return;
+  $('poster').src = $('download').href = drawPoster(name, goal);
+  $('popup').showModal();
+};
+$('close').onclick = () => $('popup').close();
+</script>
+</body>
+</html>
